@@ -9,7 +9,7 @@
 # mcp.server.mcpserver (see the comment there).
 oci==2.192.0
 fastapi==0.165.0
-uvicorn==0.54.0
+uvicorn==0.55.0
 click==8.5.1
 pydantic==2.14.4
 loguru==0.8.0
