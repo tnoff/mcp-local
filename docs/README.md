@@ -14,3 +14,15 @@ files. These pages are the reference:
   keepalive port-forwards they ride on, and per-MCP gotchas.
 - [OCI MCP](oci-mcp.md): how `terraform-admin` provisions the read-only
   credential behind the `oci` MCP.
+
+## Workflows
+
+Three files in `.github/workflows/`, plus the fleet failure notifier:
+
+- `ci.yml` runs on pull requests. The `CI result` job is the one the branch ruleset requires. Pre-commit, the
+  secret scan and (when `.github/` changes) the workflow contracts check share one job; each image directory that
+  changed (`backstage-mcp-server`, `kubernetes-mcp-oci`, `oci-mcp`) gets a build-and-scan leg that pushes nothing.
+- `cd.yml` runs on pushes to `main`: it asks fleet-mirror to mirror the repo and publishes these docs when
+  `docs/`, `mkdocs.yml` or `catalog-info.yaml` changed. There are no releases.
+- `scheduled.yml` runs weekly, and by hand from the Actions tab: Renovate and stale-branch pruning. A manual run
+  does Renovate only, unless you tick branch cleanup.
