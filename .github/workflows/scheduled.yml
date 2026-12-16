@@ -1,14 +1,22 @@
 name: Scheduled
 
-# Weekly Renovate + branch-cleanup, same reusable workflows every other
-# GitHub-canonical repo uses (renovate.yml's own header comment suggests this
-# exact slot as its usage example). Nothing else scheduled here -- this repo
-# has no docs corpus to sweep for staleness.
+# Weekly Renovate and branch cleanup. The cron runs both; a manual run does Renovate only by default, since that
+# is nearly always the reason to run it by hand, and branch cleanup is an opt-in. Nothing else is scheduled here:
+# this repo has no docs corpus to sweep for staleness.
 
 on:
   schedule:
     - cron: '10 3 * * 6'
   workflow_dispatch:
+    inputs:
+      renovate:
+        description: 'Run Renovate'
+        type: boolean
+        default: true
+      branch_cleanup:
+        description: 'Prune stale automation branches'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,6 +24,7 @@ permissions:
 jobs:
   renovate:
     name: Renovate
+    if: github.event_name == 'schedule' || inputs.renovate
     uses: tnoff/github-workflows/.github/workflows/renovate.yml@7e08d473b47ec1055b5cbfd39d841acd8112ec1c  # renovate-v1.1.11
     secrets:
       app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
@@ -23,6 +32,7 @@ jobs:
 
   branch-cleanup:
     name: Branch cleanup
+    if: github.event_name == 'schedule' || inputs.branch_cleanup
     permissions:
       contents: write
       pull-requests: read

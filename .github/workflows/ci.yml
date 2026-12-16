@@ -1,15 +1,16 @@
 name: CI
 
-# Pull-request checks. No app code here, so this is deliberately thin: does
-# .pre-commit-config.yaml pass, is there a secret in the diff, and does every
-# uses: in this repo's own workflows still match its pinned callee's
-# inputs/secrets, and do the Dockerfiles that changed still build and scan
-# clean. Ported from the docs/terraform house pattern -- see
-# docs/interactions/local-mcp-containers.md and docs/AGENTS.md.
+# Pull-request checks. One file per concern (this, cd.yml, scheduled.yml), and as few jobs as readable: pre-commit,
+# the secret scan and the workflow contracts check share one job, and `CI result` is the one name the branch ruleset
+# requires. No app code here, so this is deliberately thin. Shared logic comes from tnoff/github-workflows,
+# SHA-pinned; Renovate's github-actions manager keeps the pins current. Nothing is built or deployed by CI: the
+# image builds below only check that a changed Dockerfile still builds and scans clean.
 
 on:
   pull_request:
 
+# One in-flight run per PR. Renovate force-pushes on rebase (rebaseWhen: behind-base-branch), and without this
+# every rebase leaves its predecessor running to completion.
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -18,62 +19,94 @@ permissions:
   contents: read
 
 jobs:
-  pre-commit:
-    name: pre-commit
-    uses: tnoff/github-workflows/.github/workflows/pre-commit.yml@932945598281d1716c7cdca47df80747711eafb0  # pre-commit-v1.0.1
 
-  secrets:
-    name: Scan for secrets
-    uses: tnoff/github-workflows/.github/workflows/trufflehog.yml@b56606873ed2a7885779f3106a6beaeda4a30e28  # trufflehog-v1.0.3
-
-  # Catches a `uses:` whose inputs or secrets no longer match the pinned
-  # callee -- that mismatch fails the calling workflow at STARTUP with no
-  # check reported and no workflow_run event, so neither this list nor
-  # notify-failure.yml would otherwise see it.
-  contracts:
-    name: Workflow contracts
-    uses: tnoff/github-workflows/.github/workflows/check-workflow-contracts.yml@adea087c43d56fd13d5b1abf2d5f2ba3e695784d  # check-workflow-contracts-v1.0.0
-
-  # Which of the three Dockerfiles' directories this PR touches, as a matrix.
-  # Only those legs run, to keep PRs fast. A changed requirements.txt or any
-  # other file under a directory counts, since it is all build context.
+  # Decides which checks a PR needs, from the files it changes.
+  #
+  #   images     one entry per image directory that changed (backstage-mcp-server, kubernetes-mcp-oci, oci-mcp);
+  #              anything under the directory is build context, so a changed requirements.txt counts
+  #   workflows  .github/
+  #
+  # Pre-commit and the secret scan are not gated: a committed token or a malformed file is exactly what a
+  # docs-only PR can carry.
+  #
+  # This MUST stay a job-level `if:` on the jobs below and never become a workflow-level `paths:` filter. The branch
+  # ruleset requires the `CI result` context; `paths` stops the whole workflow, so that context never reports at
+  # all -- and a required check that never reports blocks the PR forever, where a SKIPPED job scores as success.
+  #
+  # An empty diff builds every image. A git error fails this job (set -e), which fails `CI result`: the PR is
+  # blocked rather than quietly skipped.
   changes:
-    name: Changed images
+    name: Detect what changed
     runs-on: ubuntu-26.04
-    permissions:
-      contents: read
     outputs:
-      images: ${{ steps.diff.outputs.images }}
+      images: ${{ steps.filter.outputs.images }}
+      workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Diff against base
-        id: diff
+      - name: Filter
+        id: filter
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          changed=$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")
-          images=$(for d in backstage-mcp-server kubernetes-mcp-oci oci-mcp; do
-            if grep -q "^${d}/" <<<"${changed}"; then echo "${d}"; fi
-          done | jq -R . | jq -sc .)
-          echo "images=${images}" >> "$GITHUB_OUTPUT"
-          echo "images to build: ${images}"
+          git fetch --no-tags --quiet origin "${BASE_REF}"
+          FILES="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+          echo "changed files:"
+          printf '%s\n' "${FILES}" | sed -n 's/^/  /p'
 
-  # Builds each changed image without pushing and runs TruffleHog on it. The
-  # oci-mcp and backstage images pull third-party source at a pinned commit,
-  # which the source-only scan above never sees.
+          # The image directories this PR touches, as a JSON array for the build matrix. No files at all means
+          # something is off (or an empty PR), so build everything.
+          images=$(for d in backstage-mcp-server kubernetes-mcp-oci oci-mcp; do
+            if [ -z "${FILES}" ] || printf '%s\n' "${FILES}" | grep -q "^${d}/"; then echo "${d}"; fi
+          done | jq -R . | jq -sc .)
+          workflows=false
+          if [ -z "${FILES}" ] || printf '%s\n' "${FILES}" | grep -qE '^\.github/'; then
+            workflows=true
+          fi
+          echo "images: ${images}"
+          echo "workflows: ${workflows}"
+          {
+            echo "images=${images}"
+            echo "workflows=${workflows}"
+          } >> "$GITHUB_OUTPUT"
+
+  # The hooks, the secret scan and the workflow contracts check in one job (composite actions, so one runner and
+  # one checkout). The contracts check runs when a workflow changed: it catches a `uses:` whose inputs or secrets
+  # no longer match the pinned callee. That mismatch fails the calling workflow at STARTUP -- no job is created, no
+  # check reports, and no `workflow_run` event fires -- so neither the checks list nor notify-failure.yml can see it.
+  checks:
+    name: Pre-commit, secrets and workflow contracts
+    needs: changes
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Pre-commit
+        uses: tnoff/github-workflows/actions/pre-commit@73ae0b68c09a87e2aebb27b8233602b3fbf289df  # action-pre-commit-v1.0.0
+
+      - name: Scan for secrets
+        uses: tnoff/github-workflows/actions/trufflehog@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-trufflehog-v1.0.0
+
+      - name: Check workflow contracts
+        if: needs.changes.outputs.workflows == 'true'
+        uses: tnoff/github-workflows/actions/check-workflow-contracts@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-check-workflow-contracts-v1.0.0
+
+  # Builds each changed image without pushing and runs TruffleHog on it. The oci-mcp and backstage images pull
+  # third-party source at a pinned commit, which the source-only scan above never sees. A reusable-workflow call
+  # because it needs a Docker daemon.
   #
-  # linux/amd64 on purpose: unlike the cluster images, these run on the
-  # laptop (x86_64) as `docker run -i --rm` stdio containers, so the
-  # callee's arm64 default would check an image nobody runs.
+  # linux/amd64 on purpose: unlike the cluster images, these run on the laptop (x86_64) as `docker run -i --rm`
+  # stdio containers, so the callee's arm64 default would check an image nobody runs.
   #
-  # Conditional and dynamically named, so these legs are NOT required status
-  # checks; they roll up into `result` below, which is.
+  # Conditional and dynamically named, so these legs are NOT required status checks; they roll up into `result`
+  # below, which is.
   docker-build-check:
     name: Build and scan ${{ matrix.image }}
     needs: changes
@@ -91,31 +124,23 @@ jobs:
 
   result:
     name: CI result
-    # The stable name for the branch ruleset to require (see
-    # docs/projects/mcp-local-registry.md and infra/repos.tf's mcp-local
-    # module). docker-build-check is conditional (skipped when no Dockerfile
-    # directory changed), so it is rolled up here rather than required
-    # itself; a skipped result passes, only failure/cancelled fails.
+    # The stable name for the branch ruleset to require (see docs/projects/mcp-local-registry.md and infra/repos.tf's
+    # mcp-local module). docker-build-check is conditional (skipped when no Dockerfile directory changed), so it is
+    # rolled up here rather than required itself; a skipped result passes, only failure/cancelled fails.
     if: always()
-    needs: [pre-commit, secrets, contracts, changes, docker-build-check]
+    needs: [changes, checks, docker-build-check]
     runs-on: ubuntu-26.04
-    permissions:
-      contents: read
     steps:
       - name: Summarise
         run: |
-          echo "pre-commit: ${{ needs.pre-commit.result }}"
-          echo "secrets:    ${{ needs.secrets.result }}"
-          echo "contracts:  ${{ needs.contracts.result }}"
           echo "changes:    ${{ needs.changes.result }}"
+          echo "checks:     ${{ needs.checks.result }}"
           echo "images:     ${{ needs.docker-build-check.result }}"
 
       - name: Fail if any job failed
         if: >-
-          needs.pre-commit.result == 'failure' || needs.pre-commit.result == 'cancelled' ||
-          needs.secrets.result == 'failure' || needs.secrets.result == 'cancelled' ||
-          needs.contracts.result == 'failure' || needs.contracts.result == 'cancelled' ||
           needs.changes.result == 'failure' || needs.changes.result == 'cancelled' ||
+          needs.checks.result == 'failure' || needs.checks.result == 'cancelled' ||
           needs.docker-build-check.result == 'failure' || needs.docker-build-check.result == 'cancelled'
         run: |
           echo "::error::One or more CI jobs did not pass."
