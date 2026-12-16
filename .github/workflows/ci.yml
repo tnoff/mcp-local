@@ -89,7 +89,7 @@ jobs:
           fetch-depth: 0
 
       - name: Pre-commit
-        uses: tnoff/github-workflows/actions/pre-commit@ea11f5e7548fc89081f51119ad77797003b61585  # action-pre-commit-v1.0.0
+        uses: tnoff/github-workflows/actions/pre-commit@73ae0b68c09a87e2aebb27b8233602b3fbf289df  # action-pre-commit-v1.0.0
 
       - name: Scan for secrets
         uses: tnoff/github-workflows/actions/trufflehog@be837b32597f9024bac434524b8e1c2dd7264fb8  # action-trufflehog-v1.0.0
