@@ -1,7 +1,7 @@
 # Local OCI MCP server
 
 How `terraform-admin` provisions the tenancy-wide read-only credential behind the
-local OCI MCP (`jopsis/mcp-server-oci`, built from our fork `tnoff/mcp-server-oci`, see
+local OCI MCP (`jopsis/mcp-server-oci`, built from source at a pinned commit, see
 [Object reads](#object-reads)). Build, credential layout and
 registration are in the [README](https://github.com/tnoff/mcp-local/blob/main/README.md)
 ("Credentials for each MCP" and `scripts/register-mcps.sh`); how it fits with the
@@ -64,9 +64,9 @@ secret-rotation page).
 
 ## Object reads
 
-Upstream's Object Storage tools stop at the bucket (`get_bucket`), so the image is built from `tnoff/mcp-server-oci`,
-a temporary fork that adds two tools (upstream PR jopsis/mcp-server-oci#21; the fork's `FORK.md` says how it is kept
-and retired):
+Upstream gained two Object Storage tools in PR jopsis/mcp-server-oci#21 (merged 2026-12-22), which the image has
+included since commit `cc9b758`. Until then it was built from our fork `tnoff/mcp-server-oci`, which is kept but dormant
+and no longer tracked:
 
 - `list_objects`: one page of objects in a bucket, optionally under a prefix.
 - `get_object`: the text content of one object, capped at 256 KiB, binary refused.
