@@ -20,7 +20,7 @@ laptop, so that scan covers the Dockerfiles, not the running artifact.
 |---|---|
 | `kubernetes-mcp-oci/Dockerfile` | `kubernetes-mcp-oci:local`: wraps `kubernetes-mcp-server` with the OCI CLI so its exec-plugin can mint OKE tokens. Both bases are pinned to `:latest` (neither upstream publishes releases Renovate can track). |
 | `backstage-mcp-server/Dockerfile` | `backstage-mcp-server:local`: builds [Coderrob/backstage-mcp-server](https://github.com/Coderrob/backstage-mcp-server) from source at a pinned commit (no upstream image). Renovate tracks the pin via a `git-refs` customManager. |
-| `oci-mcp/Dockerfile` | `oci-mcp:local`: builds our fork [tnoff/mcp-server-oci](https://github.com/tnoff/mcp-server-oci) of [jopsis/mcp-server-oci](https://github.com/jopsis/mcp-server-oci) (adds `list_objects` and `get_object`) from a pinned commit; `requirements.txt` pins its runtime dependencies (see [oci-mcp.md](docs/oci-mcp.md)). |
+| `oci-mcp/Dockerfile` | `oci-mcp:local`: builds [jopsis/mcp-server-oci](https://github.com/jopsis/mcp-server-oci) from a pinned commit (no upstream image); `requirements.txt` pins its runtime dependencies (see [oci-mcp.md](docs/oci-mcp.md)). |
 | `images.json` | Pinned public images with no local build: `github-mcp-server`, `mcp-grafana`. |
 | `scripts/sync-images.sh` | `git pull`, rebuild the three local images, pull the two pinned ones, then reap stale containers and remove old images. |
 | `scripts/reap-mcp-containers.sh` | Stop MCP containers left by closed or suspended Claude Code sessions (dry run unless `--kill`). |

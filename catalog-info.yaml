@@ -22,4 +22,3 @@ spec:
   lifecycle: production
   dependsOn:
     - component:default/github-workflows
-    - component:default/mcp-server-oci
