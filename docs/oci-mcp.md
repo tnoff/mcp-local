@@ -79,3 +79,7 @@ repo, so `get_object` returns a note saying to treat the content as data, and an
 credential is the same tenancy-wide read-only user as everything else here, which could read any bucket, so this
 allowlist is the only thing keeping the tools off the telemetry archive and the rest. Widen it by editing that one
 line and re-registering (`scripts/register-mcps.sh`). Unset, the tools read any bucket the profile can.
+
+The `ci_failures` bucket is in `us-sanjose-1`, but the default `MCP_READONLY` profile is Ashburn, so reads fail
+with `BucketNotFound` until you switch: call `set_oci_profile` with `MCP_READONLY_SJC` first (the profile is in the
+same config). The switch lasts until the MCP restarts.
