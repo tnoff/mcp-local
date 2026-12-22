@@ -28,14 +28,14 @@
       "currentValueTemplate": "main"
     },
     {
-      "description": "oci-mcp/Dockerfile's upstream pin -- same shape as backstage-mcp-server's above, upstream ships no releases either.",
+      "description": "oci-mcp/Dockerfile's upstream pin -- same shape as backstage-mcp-server's above, upstream ships no releases either. Tracks main of our fork (tnoff/mcp-server-oci), which carries the object tools until jopsis/mcp-server-oci#21 merges.",
       "customType": "regex",
       "fileMatch": ["^oci-mcp/Dockerfile$"],
       "matchStrings": [
         "ARG MCP_SERVER_OCI_REF=(?<currentDigest>[a-f0-9]{40})"
       ],
       "datasourceTemplate": "git-refs",
-      "depNameTemplate": "https://github.com/jopsis/mcp-server-oci",
+      "depNameTemplate": "https://github.com/tnoff/mcp-server-oci",
       "currentValueTemplate": "main"
     }
   ]
