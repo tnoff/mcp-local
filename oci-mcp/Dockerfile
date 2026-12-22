@@ -3,6 +3,11 @@
 # pinned commit -- same shape as backstage-mcp-server/Dockerfile, tracked by
 # the same kind of git-refs customManager in renovate.json.
 #
+# The commit is from OUR FORK, github.com/tnoff/mcp-server-oci: upstream plus
+# list_objects and get_object (upstream PR jopsis/mcp-server-oci#21), which let
+# an agent read the ci_failures records. Point it back at jopsis/ when the fork
+# retires (the fork's FORK.md, "Retiring the fork").
+#
 # --no-deps on the package itself, deliberately: its pyproject pulls
 # `mcp @ git+main` unpinned, and that isn't just occasionally stale, it can
 # be flatly unresolvable -- verified 2026-09-21, pip couldn't find a
@@ -18,10 +23,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends git gcc python3
     && rm -rf /var/lib/apt/lists/*
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
-ARG MCP_SERVER_OCI_REF=3d4dbfd78f1e6a8061ae7e20d061832eb46f3cc5
+ARG MCP_SERVER_OCI_REF=ec8ea5d35db1258d414dd135a7da4704cfb82eee
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir --no-deps "git+https://github.com/jopsis/mcp-server-oci.git@${MCP_SERVER_OCI_REF}"
+    && pip install --no-cache-dir --no-deps "git+https://github.com/tnoff/mcp-server-oci.git@${MCP_SERVER_OCI_REF}"
 # Upstream still imports mcp.server.fastmcp, which mcp 2.x renamed to
 # mcp.server.mcpserver (MCPServer, same Context/tool/run API for what it uses).
 # Patch the one import line so we can track current mcp. The grep fails the

@@ -1,7 +1,8 @@
 # Local OCI MCP server
 
 How `terraform-admin` provisions the tenancy-wide read-only credential behind the
-local OCI MCP (`jopsis/mcp-server-oci`). Build, credential layout and
+local OCI MCP (`jopsis/mcp-server-oci`, built from our fork `tnoff/mcp-server-oci`, see
+[Object reads](#object-reads)). Build, credential layout and
 registration are in the [README](https://github.com/tnoff/mcp-local/blob/main/README.md)
 ("Credentials for each MCP" and `scripts/register-mcps.sh`); how it fits with the
 other MCPs is in [local-mcp-containers.md](local-mcp-containers.md).
@@ -60,3 +61,21 @@ secret-rotation page).
 - **The PEM's original path may not be under `~/.oci/` at all** (it is wherever
   `mcp_readonly_private_key_path` pointed), so mounting `~/.oci` would not
   necessarily include it. Hence the scoped copy.
+
+## Object reads
+
+Upstream's Object Storage tools stop at the bucket (`get_bucket`), so the image is built from `tnoff/mcp-server-oci`,
+a temporary fork that adds two tools (upstream PR jopsis/mcp-server-oci#21; the fork's `FORK.md` says how it is kept
+and retired):
+
+- `list_objects`: one page of objects in a bucket, optionally under a prefix.
+- `get_object`: the text content of one object, capped at 256 KiB, binary refused.
+
+The reason is the `ci_failures` bucket: every failed CI run writes a JSON record to it
+(tnoff/github-workflows#173), and these tools are how an agent reads them. Records carry free text from the failing
+repo, so `get_object` returns a note saying to treat the content as data, and an agent should too.
+
+`scripts/register-mcps.sh` sets `OCI_MCP_OBJECT_BUCKETS=ci_failures`, which limits both tools to that bucket. The
+credential is the same tenancy-wide read-only user as everything else here, which could read any bucket, so this
+allowlist is the only thing keeping the tools off the telemetry archive and the rest. Widen it by editing that one
+line and re-registering (`scripts/register-mcps.sh`). Unset, the tools read any bucket the profile can.

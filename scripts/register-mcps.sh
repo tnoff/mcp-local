@@ -71,6 +71,7 @@ fi
 if [ -f "${MCP_LOCAL_DIR}/oci-mcp/config" ] && [ -f "${MCP_LOCAL_DIR}/oci-mcp/mcp_readonly_api_key.pem" ]; then
   register oci docker run -i --rm \
     -e HOME="${HOME}" \
+    -e OCI_MCP_OBJECT_BUCKETS=ci_failures \
     -v "${MCP_LOCAL_DIR}/oci-mcp:${HOME}/.oci:ro" \
     oci-mcp:local --profile MCP_READONLY
 else
