@@ -63,7 +63,7 @@ if [ -f "${MCP_LOCAL_DIR}/kubernetes/kubeconfig" ]; then
     -e HOME="${HOME}" -e KUBECONFIG=/kube/kubeconfig \
     -v "${HOME}/.oci:${HOME}/.oci:ro" \
     -v "${MCP_LOCAL_DIR}/kubernetes:/kube:ro" \
-    kubernetes-mcp-oci:local --read-only
+    kubernetes-mcp-oci:local
 else
   skip kubernetes "no ${MCP_LOCAL_DIR}/kubernetes/kubeconfig -- see README.md's Credentials for each MCP section"
 fi

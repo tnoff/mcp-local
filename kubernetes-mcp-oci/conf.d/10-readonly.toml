@@ -1,0 +1,2 @@
+# Read-only guard. The server dropped its --read-only CLI flag; this setting replaces it.
+read_only = true
