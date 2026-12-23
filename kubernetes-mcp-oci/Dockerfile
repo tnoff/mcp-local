@@ -10,4 +10,8 @@
 FROM ghcr.io/containers/kubernetes-mcp-server:latest AS mcp
 FROM ghcr.io/oracle/oci-cli:latest
 COPY --from=mcp /app/kubernetes-mcp-server /usr/local/bin/kubernetes-mcp-server
+# Read-only mode is a config setting now (the --read-only flag was removed
+# upstream), so bake the drop-in in and point the default args at it.
+COPY conf.d/ /etc/kubernetes-mcp-server/conf.d/
 ENTRYPOINT ["/usr/local/bin/kubernetes-mcp-server"]
+CMD ["--config-dir", "/etc/kubernetes-mcp-server/conf.d"]

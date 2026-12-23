@@ -22,7 +22,7 @@ this page is the reference for the design and the gotchas.
 - `github` and `oci` go outbound to public APIs (`api.github.com`, OCI's API) and
   need no cluster access and no `--network host`.
 - Every server is read-only: `github` with `GITHUB_READ_ONLY=1`, `kubernetes`
-  with `--read-only`, `grafana` with `-disable-write`, `oci` through a
+  with `read_only = true` in a baked-in config drop-in, `grafana` with `-disable-write`, `oci` through a
   read-only IAM user.
 
 Running these on the laptop rather than in the cluster is deliberate: the
@@ -75,7 +75,11 @@ users:
       args: [ce, cluster, generate-token, --cluster-id, <cluster-ocid>, --region, <region>]
 ```
 
-The container runs `--read-only`, mounts the kubeconfig directory read-only at
+Read-only mode is `read_only = true` in
+`kubernetes-mcp-oci/conf.d/10-readonly.toml`, baked into the image and loaded via
+the default `--config-dir` arg (upstream removed the `--read-only` flag; passing it
+makes the server exit with "unknown flag", which Claude Code shows as
+`CONNECTION_CLOSED`). The container mounts the kubeconfig directory read-only at
 `/kube` (`KUBECONFIG=/kube/kubeconfig`) and `~/.oci` read-only with `HOME` set to
 the host home so the exec-plugin finds the `DEFAULT` profile. A fresh OKE token is
 minted per connection, so there is nothing to refresh. The tunnel provides
@@ -83,7 +87,7 @@ reachability, the exec-plugin provides auth.
 
 *Load-bearing credential:* the exec-plugin uses the operator's `DEFAULT` OCI
 profile, the same identity the keepalive uses. It maps to cluster-admin, so
-`--read-only` is the real guard. When rotating that key, rotate it rather than
+`read_only` is the real guard. When rotating that key, rotate it rather than
 prune it: deleting it kills the tunnel and all cluster access. `~/.oci` is mounted
 read-only, so a rotation flows in on the next container run. The container runs as
 root, which reads the `600` files regardless; do not `chmod 644` them to avoid it.
