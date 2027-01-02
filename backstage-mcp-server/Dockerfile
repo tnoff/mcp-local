@@ -3,7 +3,7 @@
 # the git-refs customManager in renovate.json -- same shape as the
 # terraform-modules pin the infra fleet already uses -- so Renovate opens a
 # PR when upstream main moves, rather than this silently going stale.
-FROM node:26-slim AS builder
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
@@ -16,7 +16,7 @@ RUN corepack yarn build
 
 # Dependencies stay external to the rollup bundle (see rollup.config.js
 # upstream), so the runtime stage needs node_modules, not just dist/.
-FROM node:26-slim AS runtime
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=builder /app/package.json ./package.json
