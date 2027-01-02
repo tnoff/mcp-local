@@ -18,7 +18,7 @@
 # Multi-stage: python:3.15-slim has no prebuilt wheels yet for crc32c and
 # python-pkcs11 (pulled in by oci), so pip compiles them from source. The
 # compiler toolchain stays in the builder stage; only the venv is copied over.
-FROM python:3.15-slim AS builder
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends git gcc python3-dev libffi-dev \
     && rm -rf /var/lib/apt/lists/*
 RUN python -m venv /opt/venv
@@ -35,7 +35,7 @@ RUN f=$(echo /opt/venv/lib/python3.*/site-packages/mcp_server_oci/mcp_server.py)
     && sed -i 's/^from mcp\.server\.fastmcp import FastMCP, Context$/from mcp.server.mcpserver import MCPServer as FastMCP, Context/' "$f" \
     && grep -q "mcp.server.mcpserver" "$f"
 
-FROM python:3.15-slim
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 COPY --from=builder /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 ENTRYPOINT ["mcp-server-oci"]

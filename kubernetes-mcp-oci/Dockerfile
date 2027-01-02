@@ -7,8 +7,8 @@
 # neither upstream publishes semver releases Renovate's dockerfile manager
 # can track. If that ever changes, or if digest pinning
 # (dockerfile.pinDigests) gets turned on here, update this comment.
-FROM ghcr.io/containers/kubernetes-mcp-server:latest AS mcp
-FROM ghcr.io/oracle/oci-cli:latest
+FROM ghcr.io/containers/kubernetes-mcp-server:latest@sha256:0340e0cecee07e1e0d587ff4212dcc0c2445d2b1c34b6f3c5b6f3299b3e4fcb5 AS mcp
+FROM ghcr.io/oracle/oci-cli:latest@sha256:f80c9bc5a93ab202deb16dab06a68a149017a6ea1e838a8c65169e596193c515
 COPY --from=mcp /app/kubernetes-mcp-server /usr/local/bin/kubernetes-mcp-server
 # Read-only mode is a config setting now (the --read-only flag was removed
 # upstream), so bake the drop-in in and point the default args at it.
